@@ -12,7 +12,7 @@ import org.springframework.social.connect.web.CredentialsCallback;
 import org.springframework.social.connect.web.CredentialsInterceptor;
 
 import net.mixednutz.api.bluesky.provider.BlueskyProvider;
-import net.mixednutz.api.provider.IOauth1Credentials;
+import net.mixednutz.api.provider.IOauth2Credentials;
 
 @Profile("bluesky")
 @Configuration
@@ -24,8 +24,7 @@ public class BlueskyConfig {
 	
 	@Bean
 	public BlueskyConnectionFactory blueskyConnectionFactory(RestTemplateBuilder restTemplateBuilder) {
-		return new BlueskyConnectionFactory(restTemplateBuilder, 
-				bluesky.handle, bluesky.password, bluesky.pdsHost);
+		return new BlueskyConnectionFactory(restTemplateBuilder, bluesky.pdsHost);
 	}
 	@Bean
 	public BlueskyProvider blueskyService(RestTemplateBuilder restTemplateBuilder) {
@@ -33,7 +32,7 @@ public class BlueskyConfig {
 	}
 	
 	@Bean
-	public CredentialsInterceptor<Bluesky, IOauth1Credentials> blueskyCredentialsInterceptor(CredentialsCallback callback) {
+	public CredentialsInterceptor<Bluesky, IOauth2Credentials> blueskyCredentialsInterceptor(CredentialsCallback callback) {
 		return new BlueskyCredentialsInterceptor(callback);
 	}
 	
@@ -44,16 +43,21 @@ public class BlueskyConfig {
 		this.bluesky = bluesky;
 	}
 	
-	public static class BlueskyCredentialsInterceptor extends CredentialsInterceptor<Bluesky, IOauth1Credentials> {
+	public static class BlueskyCredentialsInterceptor extends CredentialsInterceptor<Bluesky, IOauth2Credentials> {
 
 		public BlueskyCredentialsInterceptor(CredentialsCallback callback) {
-			super(Bluesky.class, IOauth1Credentials.class, callback);
+			super(Bluesky.class, IOauth2Credentials.class, callback);
 		}
 		
 	}
 
 	public static class BlueskyConnectionProperties {
 		
+		/*
+		 * handle + password: no longer used to connect (each feed stores its own
+		 * tokens). Kept only so the app server can convert feeds connected before
+		 * the OAuth2 change; remove once that has run.
+		 */
 		private String handle;
 		private String password;
 		private String pdsHost;

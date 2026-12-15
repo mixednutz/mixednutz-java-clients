@@ -2,7 +2,10 @@ package org.springframework.social.bluesky.api;
 
 public interface Bluesky {
 	
-	String getHandle();
+	/**
+	 * The DID of the account this API is bound to (null without a token).
+	 */
+	String getDid();
 	
 	Profile getProfile(String actor);
 	

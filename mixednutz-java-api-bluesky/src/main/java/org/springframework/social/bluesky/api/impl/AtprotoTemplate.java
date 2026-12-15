@@ -12,25 +12,29 @@ import org.springframework.social.bluesky.api.RecordResponse;
 import org.springframework.web.client.RestOperations;
 import org.springframework.web.util.UriComponentsBuilder;
 
+/**
+ * The com.atproto.repo operations. Uses the {@link BlueskyTemplate}'s
+ * RestTemplate, which adds the Authorization header when the template has an
+ * access token.
+ */
 public class AtprotoTemplate implements AtprotoOperations {
-	
+
 	private final RestOperations rest;
+	private final boolean authorized;
 	private final String pdsHost;
-	private final BlueskyTemplate bluesky;
-		
-	public AtprotoTemplate(BlueskyTemplate bluesky, RestOperations restTemplate, String pdsHost) {
+
+	public AtprotoTemplate(RestOperations restTemplate, boolean authorized, String pdsHost) {
 		super();
-		this.bluesky = bluesky;
 		this.rest = restTemplate;
+		this.authorized = authorized;
 		this.pdsHost = pdsHost;
 	}
-	
+
 	protected String getBaseUrl() {
-		if (bluesky.session()!=null) {
-			//authenticated
+		if (authorized) {
 			return pdsHost;
 		} else {
-			return "https://public.api.bsky.app";
+			return BlueskyTemplate.PUBLIC_API_URL;
 		}
 	}
 
@@ -43,12 +47,11 @@ public class AtprotoTemplate implements AtprotoOperations {
 	CreateRecordResponse createRecordInternal(String repo, String collection, Object value) {
 		RequestEntity<CreateRecordRequest> requestEntity = RequestEntity
 				.post(getBaseUrl()+"/xrpc/com.atproto.repo.createRecord")
-				.header("Authorization", "Bearer "+bluesky.session().getAccessJwt())
 				.body(new CreateRecordRequest(repo, collection, value));
-			
+
 		return rest.exchange(requestEntity, CreateRecordResponse.class).getBody();
 	}
-	
+
 	@Override
 	public <R> RecordResponse<R> getRecord(String repo, String collection, String recordKey, Class<R> recordType) {
 		URI uri = UriComponentsBuilder.fromHttpUrl(getBaseUrl()+"/xrpc/com.atproto.repo.getRecord")
@@ -56,34 +59,23 @@ public class AtprotoTemplate implements AtprotoOperations {
 				.queryParam("collection", collection)
 				.queryParam("rkey", recordKey)
 				.build().toUri();
-		
-		RequestEntity<Void> requestEntity = null;
-		if (bluesky.session()!=null) {
-			requestEntity = RequestEntity
-					.get(uri)
-					.header("Authorization", "Bearer "+bluesky.session().getAccessJwt())
-					.build();
-		} else {
-			requestEntity = RequestEntity
-					.get(uri).build();
-		}
 
-		return rest.exchange(requestEntity, new ParameterizedTypeReference<RecordResponse<R>>() {}).getBody();
+		return rest.exchange(RequestEntity.get(uri).build(),
+				new ParameterizedTypeReference<RecordResponse<R>>() {}).getBody();
 	}
-	
+
 	public BlobResponse uploadBlob(byte[] data, String mimeType) {
 		return uploadBlobInternal(data, mimeType).getBlob();
 	}
-	
-	UploadBlobResponse uploadBlobInternal(byte[] data, String mimeType) {		
+
+	UploadBlobResponse uploadBlobInternal(byte[] data, String mimeType) {
 		RequestEntity<byte[]> requestEntity = RequestEntity
 				.post(getBaseUrl()+"/xrpc/com.atproto.repo.uploadBlob")
-				.header("Authorization", "Bearer "+bluesky.session().getAccessJwt())
 				.contentType(MediaType.parseMediaType(mimeType))
 				.accept(MediaType.APPLICATION_OCTET_STREAM)
 				.body(data);
-				
-		return rest.exchange(requestEntity, UploadBlobResponse.class).getBody();		
+
+		return rest.exchange(requestEntity, UploadBlobResponse.class).getBody();
 	}
 		
 	static class CreateRecordRequest {

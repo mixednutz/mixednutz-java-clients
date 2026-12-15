@@ -12,7 +12,7 @@ public class BlueskyApiAdapter implements ApiAdapter<Bluesky>{
 	@Override
 	public boolean test(Bluesky api) {
 		try {
-			api.getProfile(api.getHandle());
+			api.getProfile(api.getDid());
 			return true;
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -23,8 +23,8 @@ public class BlueskyApiAdapter implements ApiAdapter<Bluesky>{
 	@Override
 	public void setConnectionValues(Bluesky api, ConnectionValues values) {
 		try {
-			Profile profile = api.getProfile(api.getHandle());
-			values.setProviderUserId(api.getHandle());
+			Profile profile = api.getProfile(api.getDid());
+			values.setProviderUserId(api.getDid());
 			values.setDisplayName(profile.getDisplayName());
 			values.setImageUrl(profile.getAvatar());
 		} catch (Exception e) {
@@ -35,7 +35,7 @@ public class BlueskyApiAdapter implements ApiAdapter<Bluesky>{
 	@Override
 	public UserProfile fetchUserProfile(Bluesky api) {
 		try {
-			Profile profile = api.getProfile(api.getHandle());
+			Profile profile = api.getProfile(api.getDid());
 			return new UserProfileBuilder()
 					.setName(profile.getDisplayName())
 					.setUsername(profile.getHandle())

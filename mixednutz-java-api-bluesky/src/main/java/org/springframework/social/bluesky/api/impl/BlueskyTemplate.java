@@ -2,41 +2,89 @@ package org.springframework.social.bluesky.api.impl;
 
 import java.net.URI;
 import java.time.ZonedDateTime;
-import java.util.LinkedHashMap;
 
-import org.springframework.http.RequestEntity;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.social.bluesky.api.AtprotoOperations;
 import org.springframework.social.bluesky.api.BlobResponse;
 import org.springframework.social.bluesky.api.Bluesky;
 import org.springframework.social.bluesky.api.Post;
 import org.springframework.social.bluesky.api.Profile;
 import org.springframework.social.bluesky.api.RecordResponse;
-import org.springframework.social.bluesky.connect.BlueskyServiceProvider;
-import org.springframework.web.client.RestOperations;
+import org.springframework.social.oauth2.AbstractOAuth2ApiBinding;
+import org.springframework.util.Assert;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import com.auth0.jwt.JWT;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 
-public class BlueskyTemplate implements Bluesky {
+/**
+ * Bluesky API calls for one account: the Spring Social API binding, like
+ * PatreonTemplate. With an access token (the session's accessJwt) every request
+ * carries it as a Bearer token and goes to the PDS; without one, reads go to
+ * the public AppView. Getting and refreshing the token is the connection's job
+ * (see {@link org.springframework.social.bluesky.connect.BlueskyOAuth2Template}).
+ */
+public class BlueskyTemplate extends AbstractOAuth2ApiBinding implements Bluesky {
 	
-	private final RestOperations rest;
-	private final BlueskyServiceProvider serviceProvider;
-	private final String handle;
+	static final String PUBLIC_API_URL = "https://public.api.bsky.app";
+	
+	private final String did;
 	private final String pdsHost;
-	
-	private SessionObject session;
 	
 	private final AtprotoOperations atproto;
 	
-	public BlueskyTemplate(RestOperations restTemplate, BlueskyServiceProvider serviceProvider, String handle, String pdsHost) {
+	/**
+	 * Unauthenticated: public reads only.
+	 */
+	public BlueskyTemplate(String pdsHost) {
 		super();
-		this.rest = restTemplate;
-		this.serviceProvider = serviceProvider;
-		this.handle = handle;
+		this.did = null;
 		this.pdsHost = pdsHost;
-		this.atproto = new AtprotoTemplate(this, restTemplate, pdsHost);
+		this.atproto = new AtprotoTemplate(getRestTemplate(), false, pdsHost);
+	}
+	
+	/**
+	 * Authenticated as the account the access token belongs to.
+	 * 
+	 * @param accessToken not null (use {@link #BlueskyTemplate(String)} without one)
+	 */
+	public BlueskyTemplate(String accessToken, String pdsHost) {
+		super(requireToken(accessToken));
+		this.did = didFromAccessToken(accessToken);
+		this.pdsHost = pdsHost;
+		this.atproto = new AtprotoTemplate(getRestTemplate(), true, pdsHost);
+	}
+	
+	private static String requireToken(String accessToken) {
+		// A null token would otherwise be sent as "Bearer null"
+		Assert.notNull(accessToken, "accessToken is required");
+		return accessToken;
+	}
+	
+	/**
+	 * The account's DID: the <code>sub</code> claim of a Bluesky access token.
+	 * Null for a null token.
+	 */
+	public static String didFromAccessToken(String accessToken) {
+		if (accessToken == null) {
+			return null;
+		}
+		return JWT.decode(accessToken).getSubject();
+	}
+	
+	/**
+	 * Writes dates as ISO-8601 strings, which the AT Protocol requires (the
+	 * binding's default converter writes them as epoch numbers). Called from
+	 * the super constructor, so it must not use instance fields.
+	 */
+	@Override
+	protected MappingJackson2HttpMessageConverter getJsonMessageConverter() {
+		ObjectMapper mapper = Jackson2ObjectMapperBuilder.json()
+				.featuresToDisable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+				.build();
+		return new MappingJackson2HttpMessageConverter(mapper);
 	}
 
 	@Override
@@ -45,12 +93,8 @@ public class BlueskyTemplate implements Bluesky {
 	}
 
 	@Override
-	public String getHandle() {
-		return handle;
-	}
-	
-	public SessionObject session() {
-		return session;
+	public String getDid() {
+		return did;
 	}
 
 	@Override
@@ -59,14 +103,9 @@ public class BlueskyTemplate implements Bluesky {
 			.queryParam("actor", actor)
 			.build().toUri();
 		
-		authenticate();
-		
-		RequestEntity<Void> requestEntity = RequestEntity.get(uri)
-			.header("Authorization", "Bearer "+session.getAccessJwt())
-			.build();
-		return rest.exchange(requestEntity, Profile.class).getBody();
+		return getRestTemplate().getForObject(uri, Profile.class);
 	}
-	
+
 	@Override
 	public RecordResponse<Post> createPost(String text) {
 		Post post = new Post();
@@ -74,72 +113,33 @@ public class BlueskyTemplate implements Bluesky {
 		post.setText(text);
 		post.setCreatedAt(ZonedDateTime.now());
 		
-		authenticate();
-		
-		return atproto.createRecord(handle, "app.bsky.feed.post", post);
+		return createPost(post);
 	}
-		
+
 	@Override
 	public RecordResponse<Post> createPost(Post post) {
-		authenticate();
-		
-		return atproto.createRecord(handle, "app.bsky.feed.post", post);
+		return atproto.createRecord(did, "app.bsky.feed.post", post);
 	}
 	
 	public BlobResponse uploadBlob(byte[] data, String mimeType) {
-		authenticate();
-		
 		return atproto.uploadBlob(data, mimeType);
 	}
 
 	@Override
 	public RecordResponse<Post> getPost(String uri) {
-		return atproto.getRecord(handle, "app.bsky.feed.post", 
+		return atproto.getRecord(did, "app.bsky.feed.post", 
 				getRecordKeyFromRecordUri(uri), Post.class);
 	}
 	
 	private String getRecordKeyFromRecordUri(String uri) {
 		return uri.substring(uri.lastIndexOf("/")+1);
 	}
-
-	/**
-	 * this is only here for testing purposes
-	 * @return
-	 */
-	String getTimeline() {
-		RequestEntity<Void> requestEntity = RequestEntity
-				.get(getBaseUrl()+"/xrpc/app.bsky.feed.getTimeline")
-				.header("Authorization", "Bearer "+session.getAccessJwt())
-				.build();
-		
-		@SuppressWarnings("rawtypes")
-		ResponseEntity<LinkedHashMap> response = rest.exchange(requestEntity, LinkedHashMap.class);
-		ObjectMapper mapper = new ObjectMapper();
-		String json = "";
-		try {
-			json = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(response.getBody());
-			System.out.println(json);
-		} catch (JsonProcessingException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
-		return json;
-	}
-	
-	protected void authenticate() {
-		if (session==null || session.isRefreshExpired()) {
-			session = serviceProvider.createSessionObject();
-		} else if (session.isAccessExpired()) {
-			session = serviceProvider.refreshSessionObject(session);
-		} 
-	}
 	
 	protected String getBaseUrl() {
-		if (session!=null) {
-			//authenticated
+		if (isAuthorized()) {
 			return pdsHost;
 		} else {
-			return "https://public.api.bsky.app";
+			return PUBLIC_API_URL;
 		}
 	}
 	

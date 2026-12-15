@@ -10,35 +10,36 @@ import net.mixednutz.api.bluesky.BlueskyFeedType;
 import net.mixednutz.api.bluesky.client.BlueskyAdapter;
 import net.mixednutz.api.core.provider.AbstractApiProvider;
 import net.mixednutz.api.model.INetworkInfoSmall;
-import net.mixednutz.api.provider.IOauth1Credentials;
+import net.mixednutz.api.provider.IOauth2Credentials;
 
-public class BlueskyProvider extends AbstractApiProvider<BlueskyAdapter, IOauth1Credentials> {
+public class BlueskyProvider extends AbstractApiProvider<BlueskyAdapter, IOauth2Credentials> {
 
 	private final ConnectionFactory<Bluesky> connectionFactory;
 	private final BlueskyConnectionProperties blueskyProps;
-	
-	public BlueskyProvider(ConnectionFactory<Bluesky> connectionFactory, 
+
+	public BlueskyProvider(ConnectionFactory<Bluesky> connectionFactory,
 			BlueskyConnectionProperties blueskyProps) {
-		super(BlueskyAdapter.class, IOauth1Credentials.class);
+		super(BlueskyAdapter.class, IOauth2Credentials.class);
 		this.connectionFactory = connectionFactory;
 		this.blueskyProps = blueskyProps;
 	}
 
 	@Override
-	public BlueskyAdapter getApi(IOauth1Credentials creds) {
+	public BlueskyAdapter getApi(IOauth2Credentials creds) {
 		return new BlueskyAdapter(
 				createConnection(
 						createConnectionData(creds)), blueskyProps);
 	}
-	
-	protected ConnectionData createConnectionData(IOauth1Credentials creds) {
-		/*
-		 * For now we're just using username/password so we have no auth yet
-		 */
-		return new ConnectionData(creds.getProviderId(), null, null, null, null, 
-				null, null, null, null);
+
+	/**
+	 * The feed's stored session: access token (authCode), refresh token and
+	 * expiry, as for any OAuth2 provider.
+	 */
+	protected ConnectionData createConnectionData(IOauth2Credentials creds) {
+		return new ConnectionData(creds.getProviderId(), null, null, null, null,
+				creds.getAuthCode(), null, creds.getRefreshToken(), creds.getExpireTime());
 	}
-	
+
 	protected Connection<Bluesky> createConnection(ConnectionData cd) {
 		return connectionFactory.createConnection(cd);
 	}
