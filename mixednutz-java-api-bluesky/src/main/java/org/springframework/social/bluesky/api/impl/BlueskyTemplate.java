@@ -8,6 +8,7 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 import org.springframework.social.bluesky.api.AtprotoOperations;
 import org.springframework.social.bluesky.api.BlobResponse;
 import org.springframework.social.bluesky.api.Bluesky;
+import org.springframework.social.bluesky.api.FeedResponse;
 import org.springframework.social.bluesky.api.Post;
 import org.springframework.social.bluesky.api.Profile;
 import org.springframework.social.bluesky.api.RecordResponse;
@@ -133,6 +134,40 @@ public class BlueskyTemplate extends AbstractOAuth2ApiBinding implements Bluesky
 	
 	private String getRecordKeyFromRecordUri(String uri) {
 		return uri.substring(uri.lastIndexOf("/")+1);
+	}
+
+	@Override
+	public FeedResponse getTimeline(Integer limit, String cursor, String since) {
+		UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(getBaseUrl()+"/xrpc/app.bsky.feed.getTimeline");
+		if (limit!=null) {
+			builder.queryParam("limit", limit);
+		}
+		if (cursor!=null) {
+			builder.queryParam("cursor", cursor);
+		}
+		if (since!=null) {
+			builder.queryParam("since", since);
+		}
+		return getFeed(builder);
+	}
+	
+	@Override
+	public FeedResponse getAuthorFeed(String actor, Integer limit, String cursor) {
+		UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(getBaseUrl()+"/xrpc/app.bsky.feed.getAuthorFeed")
+				.queryParam("actor", actor);
+		if (limit!=null) {
+			builder.queryParam("limit", limit);
+		}
+		if (cursor!=null) {
+			builder.queryParam("cursor", cursor);
+		}
+		return getFeed(builder);
+	}
+	
+	private FeedResponse getFeed(UriComponentsBuilder builder) {
+		// encode() so cursor values with reserved characters survive
+		URI uri = builder.encode().build().toUri();
+		return getRestTemplate().getForObject(uri, FeedResponse.class);
 	}
 	
 	protected String getBaseUrl() {

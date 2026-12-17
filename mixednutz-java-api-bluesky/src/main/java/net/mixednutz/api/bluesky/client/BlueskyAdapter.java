@@ -19,6 +19,7 @@ public class BlueskyAdapter implements MixednutzClient {
 	private final Connection<Bluesky> conn;
 	private final BlueskyConnectionProperties blueskyProps;
 	private PostAdapter postAdapter;
+	private BlueskyTimelineAdapter timelineAdapter;
 	private RoleClient roleClient = new RoleClient() {
 
 		@Override
@@ -55,15 +56,13 @@ public class BlueskyAdapter implements MixednutzClient {
 	}
 
 	@Override
-	public TimelineClient<?> getTimelineClient() {
-		// TODO Auto-generated method stub
-		return null;
+	public TimelineClient<String> getTimelineClient() {
+		return timelineAdapter;
 	}
 
 	@Override
-	public UserClient<?> getUserClient() {
-		// TODO Auto-generated method stub
-		return null;
+	public UserClient<String> getUserClient() {
+		return timelineAdapter;
 	}
 	
 	@Override
@@ -73,6 +72,7 @@ public class BlueskyAdapter implements MixednutzClient {
 	
 	private void initSubApis() {
 		postAdapter = new PostAdapter(conn, blueskyProps);
+		timelineAdapter = new BlueskyTimelineAdapter(conn);
 	}
 
 }

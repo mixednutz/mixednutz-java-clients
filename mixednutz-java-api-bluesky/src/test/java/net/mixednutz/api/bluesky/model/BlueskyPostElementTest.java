@@ -1,0 +1,128 @@
+package net.mixednutz.api.bluesky.model;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.InputStream;
+import java.time.ZonedDateTime;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
+import org.springframework.social.bluesky.api.FeedResponse;
+import org.springframework.social.bluesky.api.FeedViewPost;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+/**
+ * Parses a getTimeline response shaped like the app.bsky lexicons and checks
+ * the mapping to BlueskyPostElement.
+ */
+public class BlueskyPostElementTest {
+
+	/** Same configuration RestTemplate's Jackson converter uses. */
+	private final ObjectMapper mapper = Jackson2ObjectMapperBuilder.json().build();
+
+	private FeedResponse response;
+
+	@BeforeEach
+	public void setUp() throws Exception {
+		try (InputStream in = getClass().getResourceAsStream("/getTimeline-response.json")) {
+			response = mapper.readValue(in, FeedResponse.class);
+		}
+	}
+
+	@Test
+	public void parsesFeedResponse() {
+		assertEquals("older-cursor-1", response.getCursor());
+		assertEquals("newest-cursor-1", response.getStartCursor());
+		assertEquals(2, response.getFeed().size());
+
+		FeedViewPost first = response.getFeed().get(0);
+		assertNull(first.getReason());
+		assertEquals("Hello from Alice", first.getPost().getRecord().getText());
+		assertEquals("did:plc:alice111", first.getPost().getAuthor().getDid());
+
+		FeedViewPost second = response.getFeed().get(1);
+		assertTrue(second.getReason().isRepost());
+		assertEquals("carol.example.com", second.getReason().getBy().getHandle());
+	}
+
+	@Test
+	public void mapsPost() {
+		BlueskyPostElement element = new BlueskyPostElement(response.getFeed().get(0));
+
+		assertEquals("@alice.example.com", element.getPostedByUser().getUsername());
+		assertEquals("Alice", element.getPostedByUser().getDisplayName());
+		assertEquals("did:plc:alice111", ((BlueskyUser)element.getPostedByUser()).getProviderId());
+		assertEquals("https://bsky.app/profile/alice.example.com", ((BlueskyUser)element.getPostedByUser()).getUrl());
+		assertEquals("https://cdn.example.com/avatar/alice.jpg", element.getPostedByUser().getAvatar().getSrc());
+		assertFalse(element.getPostedByUser().isPrivate());
+
+		// Posted on = the record's createdAt; pagination = indexedAt
+		assertEquals(ZonedDateTime.parse("2026-12-01T10:00:00.000Z").toInstant(), element.getPostedOnDate().toInstant());
+		assertEquals("2026-12-01T10:00:01.000Z", element.getPaginationId());
+
+		assertEquals("Hello from Alice", element.getDescription());
+		assertEquals("at://did:plc:alice111/app.bsky.feed.post/3kaaaaaaaaa2", element.getProviderId());
+		assertEquals("at://did:plc:alice111/app.bsky.feed.post/3kaaaaaaaaa2", element.getUri());
+		assertEquals("https://bsky.app/profile/alice.example.com/post/3kaaaaaaaaa2", element.getUrl());
+		assertEquals("{\"uri\":\"at://did:plc:alice111/app.bsky.feed.post/3kaaaaaaaaa2\",\"cid\":\"bafyreialice2\"}",
+				element.getReference());
+		assertEquals("https://embed.bsky.app/oembed?url=https%3A%2F%2Fbsky.app%2Fprofile%2Falice.example.com%2Fpost%2F3kaaaaaaaaa2",
+				element.getAlternateLinks().iterator().next().getHref());
+		assertEquals(2, element.getReshares().get(0).getCount());
+		assertEquals(3, element.getLikes().getCount());
+	}
+
+	@Test
+	public void mapsRepostLikeARetweet() {
+		BlueskyPostElement element = new BlueskyPostElement(response.getFeed().get(1));
+
+		// Who reposted it, and when
+		assertEquals("@carol.example.com", element.getPostedByUser().getUsername());
+		assertTrue(element.getPostedByUser().isPrivate(), "!no-unauthenticated self-label");
+		assertEquals(ZonedDateTime.parse("2026-12-01T09:00:00.000Z").toInstant(), element.getPostedOnDate().toInstant());
+		assertEquals("2026-12-01T09:00:00.000Z", element.getPaginationId());
+
+		// Everything else from the original post. Bob's handle doesn't verify,
+		// so the URL uses his DID.
+		assertEquals("Bob's original post", element.getDescription());
+		assertEquals("at://did:plc:bob22222/app.bsky.feed.post/3kbbbbbbbbb1", element.getProviderId());
+		assertEquals("https://bsky.app/profile/did:plc:bob22222/post/3kbbbbbbbbb1", element.getUrl());
+		assertEquals(5, element.getReshares().get(0).getCount());
+		assertEquals(8, element.getLikes().getCount());
+	}
+
+	@Test
+	public void malformedCreatedAtFallsBackToIndexedAt() {
+		// Same post, seen without the repost reason
+		FeedViewPost item = response.getFeed().get(1);
+		item.setReason(null);
+		BlueskyPostElement element = new BlueskyPostElement(item);
+
+		assertEquals(ZonedDateTime.parse("2026-11-30T08:00:00.000Z").toInstant(), element.getPostedOnDate().toInstant());
+		// No display name: falls back to the handle
+		assertEquals("handle.invalid", element.getPostedByUser().getDisplayName());
+	}
+
+	@Test
+	public void survivesJsonRoundTrip() throws Exception {
+		// app-server stores elements as JSON and reads them back by class name
+		BlueskyPostElement element = new BlueskyPostElement(response.getFeed().get(0));
+		String json = mapper.writeValueAsString(element);
+		BlueskyPostElement copy = mapper.readValue(json, BlueskyPostElement.class);
+
+		assertEquals(element.getUri(), copy.getUri());
+		assertEquals(element.getUrl(), copy.getUrl());
+		assertEquals(element.getDescription(), copy.getDescription());
+		assertEquals(element.getPaginationId(), copy.getPaginationId());
+		assertEquals(element.getPostedOnDate().toInstant(), copy.getPostedOnDate().toInstant());
+		assertNotNull(copy.getLikes());
+		assertEquals(3, copy.getLikes().getCount());
+	}
+
+}
