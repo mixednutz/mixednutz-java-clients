@@ -8,12 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.InputStream;
 import java.time.ZonedDateTime;
+import java.util.Arrays;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import org.springframework.social.bluesky.api.FeedResponse;
 import org.springframework.social.bluesky.api.FeedViewPost;
+import org.springframework.social.bluesky.api.Label;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -76,6 +78,21 @@ public class BlueskyPostElementTest {
 				element.getAlternateLinks().iterator().next().getHref());
 		assertEquals(2, element.getReshares().get(0).getCount());
 		assertEquals(3, element.getLikes().getCount());
+		assertFalse(element.isLoginRequired());
+	}
+
+	@Test
+	public void authorHidingFromLoggedOutViewersGetsNoEmbed() {
+		FeedViewPost item = response.getFeed().get(0);
+		Label label = new Label();
+		label.setVal(Label.NO_UNAUTHENTICATED);
+		item.getPost().getAuthor().setLabels(Arrays.asList(label));
+
+		BlueskyPostElement element = new BlueskyPostElement(item);
+
+		assertTrue(element.isLoginRequired());
+		assertTrue(element.getAlternateLinks().isEmpty(), "Bluesky refuses to embed it, so no oEmbed link");
+		assertEquals("https://bsky.app/profile/alice.example.com/post/3kaaaaaaaaa2", element.getUrl());
 	}
 
 	@Test
@@ -95,6 +112,9 @@ public class BlueskyPostElementTest {
 		assertEquals("https://bsky.app/profile/did:plc:bob22222/post/3kbbbbbbbbb1", element.getUrl());
 		assertEquals(5, element.getReshares().get(0).getCount());
 		assertEquals(8, element.getLikes().getCount());
+		// Carol hides from logged-out viewers, but the post is Bob's
+		assertFalse(element.isLoginRequired());
+		assertFalse(element.getAlternateLinks().isEmpty());
 	}
 
 	@Test
@@ -121,6 +141,7 @@ public class BlueskyPostElementTest {
 		assertEquals(element.getDescription(), copy.getDescription());
 		assertEquals(element.getPaginationId(), copy.getPaginationId());
 		assertEquals(element.getPostedOnDate().toInstant(), copy.getPostedOnDate().toInstant());
+		assertEquals(element.isLoginRequired(), copy.isLoginRequired());
 		assertNotNull(copy.getLikes());
 		assertEquals(3, copy.getLikes().getCount());
 	}

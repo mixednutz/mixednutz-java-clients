@@ -43,6 +43,13 @@ public class BlueskyPostElement extends TimelineElement implements ITimelineElem
 		};
 
 	private LikeCount likes;
+	
+	/**
+	 * The post's author hides their posts from logged-out viewers (the
+	 * !no-unauthenticated self-label), so Bluesky won't embed it and the UI
+	 * links to it instead of offering a preview.
+	 */
+	private boolean loginRequired;
 
 	public BlueskyPostElement() {
 		super();
@@ -84,10 +91,14 @@ public class BlueskyPostElement extends TimelineElement implements ITimelineElem
 		this.setUrl(postUrl(post));
 		this.setUri(post.getUri());
 		this.setReference(reference(post.getUri(), post.getCid()));
+		// Goes by the post's author, not whoever reposted it
+		this.loginRequired = post.getAuthor()!=null && post.getAuthor().hasNoUnauthenticatedLabel();
 		this.setAlternateLinks(new ArrayList<>());
-		this.getAlternateLinks().add(new AlternateLink(
-				"https://embed.bsky.app/oembed?url="+URLEncoder.encode(getUrl(), StandardCharsets.UTF_8),
-				APPLICATION_JSON_OEMBED));
+		if (!loginRequired) {
+			this.getAlternateLinks().add(new AlternateLink(
+					"https://embed.bsky.app/oembed?url="+URLEncoder.encode(getUrl(), StandardCharsets.UTF_8),
+					APPLICATION_JSON_OEMBED));
+		}
 		this.setReshares(Collections.singletonList(
 				new ReshareCount(post.getRepostCount(), BlueskyFeedType.getInstance())));
 		this.likes = new LikeCount(post.getLikeCount());
@@ -95,6 +106,14 @@ public class BlueskyPostElement extends TimelineElement implements ITimelineElem
 
 	public LikeCount getLikes() {
 		return likes;
+	}
+
+	public boolean isLoginRequired() {
+		return loginRequired;
+	}
+
+	public void setLoginRequired(boolean loginRequired) {
+		this.loginRequired = loginRequired;
 	}
 
 	public void setLikes(LikeCount likes) {
