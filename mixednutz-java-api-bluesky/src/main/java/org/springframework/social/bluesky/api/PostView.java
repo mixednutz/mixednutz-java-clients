@@ -2,10 +2,15 @@ package org.springframework.social.bluesky.api;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
  * A post as returned in feeds (app.bsky.feed.defs#postView).
+ * <p>
+ * Also reads the two stand-ins Bluesky sends in a reply's thread instead of a
+ * post: #notFoundPost (deleted) and #blockedPost (a blocked account; its
+ * author has only a DID). Those set {@code notFound} or {@code blocked}.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class PostView {
@@ -20,6 +25,8 @@ public class PostView {
 	private Integer quoteCount;
 	private String indexedAt;
 	private List<Label> labels;
+	private boolean notFound;
+	private boolean blocked;
 
 	public String getUri() {
 		return uri;
@@ -99,6 +106,31 @@ public class PostView {
 
 	public void setLabels(List<Label> labels) {
 		this.labels = labels;
+	}
+
+	public boolean isNotFound() {
+		return notFound;
+	}
+
+	public void setNotFound(boolean notFound) {
+		this.notFound = notFound;
+	}
+
+	public boolean isBlocked() {
+		return blocked;
+	}
+
+	public void setBlocked(boolean blocked) {
+		this.blocked = blocked;
+	}
+
+	/**
+	 * @return true if this is a full post view with a known author, not a
+	 *         deleted or blocked stand-in
+	 */
+	@JsonIgnore
+	public boolean isViewable() {
+		return !notFound && !blocked && author!=null && author.getHandle()!=null;
 	}
 
 }

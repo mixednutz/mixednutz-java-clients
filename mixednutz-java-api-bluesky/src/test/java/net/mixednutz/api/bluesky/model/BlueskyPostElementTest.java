@@ -30,10 +30,16 @@ public class BlueskyPostElementTest {
 
 	private FeedResponse response;
 
+	/** Replies: to a post, a deleted post, a blocked account, no thread, and a reposted reply. */
+	private FeedResponse replies;
+
 	@BeforeEach
 	public void setUp() throws Exception {
 		try (InputStream in = getClass().getResourceAsStream("/getTimeline-response.json")) {
 			response = mapper.readValue(in, FeedResponse.class);
+		}
+		try (InputStream in = getClass().getResourceAsStream("/getTimeline-replies.json")) {
+			replies = mapper.readValue(in, FeedResponse.class);
 		}
 	}
 
@@ -79,6 +85,10 @@ public class BlueskyPostElementTest {
 		assertEquals(2, element.getReshares().get(0).getCount());
 		assertEquals(3, element.getLikes().getCount());
 		assertFalse(element.isLoginRequired());
+		assertNull(element.getOriginalAuthor(), "not a repost");
+		assertFalse(element.isReply());
+		assertNull(element.getReplyToUser());
+		assertNull(element.getReplyToUrl());
 	}
 
 	@Test
@@ -115,6 +125,60 @@ public class BlueskyPostElementTest {
 		// Carol hides from logged-out viewers, but the post is Bob's
 		assertFalse(element.isLoginRequired());
 		assertFalse(element.getAlternateLinks().isEmpty());
+		// The original post's author, so the timeline can show both
+		assertEquals("did:plc:bob22222", element.getOriginalAuthor().getProviderId());
+		assertEquals("https://bsky.app/profile/did:plc:bob22222", element.getOriginalAuthor().getUrl());
+		assertFalse(element.isReply());
+	}
+
+	@Test
+	public void mapsReply() {
+		BlueskyPostElement element = new BlueskyPostElement(replies.getFeed().get(0));
+
+		assertTrue(element.isReply());
+		assertEquals("@alice.example.com", element.getReplyToUser().getUsername());
+		assertEquals("Alice", element.getReplyToUser().getDisplayName());
+		// The parent, not the thread's root
+		assertEquals("https://bsky.app/profile/alice.example.com/post/3kaaaaaaaaa2", element.getReplyToUrl());
+		assertEquals("@dave.example.com", element.getPostedByUser().getUsername());
+		assertNull(element.getOriginalAuthor());
+	}
+
+	@Test
+	public void replyToDeletedPostHasNoAuthor() {
+		BlueskyPostElement element = new BlueskyPostElement(replies.getFeed().get(1));
+
+		assertTrue(element.isReply());
+		assertNull(element.getReplyToUser());
+		assertNull(element.getReplyToUrl());
+	}
+
+	@Test
+	public void replyToBlockedAccountHasNoAuthor() {
+		BlueskyPostElement element = new BlueskyPostElement(replies.getFeed().get(2));
+
+		assertTrue(element.isReply());
+		assertNull(element.getReplyToUser(), "a blocked post's author has only a DID");
+		assertNull(element.getReplyToUrl());
+	}
+
+	@Test
+	public void replyWithoutThreadIsStillAReply() {
+		BlueskyPostElement element = new BlueskyPostElement(replies.getFeed().get(3));
+
+		assertTrue(element.isReply(), "from the record's own reply field");
+		assertNull(element.getReplyToUser());
+		assertNull(element.getReplyToUrl());
+	}
+
+	@Test
+	public void mapsRepostedReply() {
+		BlueskyPostElement element = new BlueskyPostElement(replies.getFeed().get(4));
+
+		assertEquals("@carol.example.com", element.getPostedByUser().getUsername());
+		assertEquals("@dave.example.com", element.getOriginalAuthor().getUsername());
+		assertTrue(element.isReply());
+		assertEquals("@alice.example.com", element.getReplyToUser().getUsername());
 	}
 
 	@Test
@@ -144,6 +208,18 @@ public class BlueskyPostElementTest {
 		assertEquals(element.isLoginRequired(), copy.isLoginRequired());
 		assertNotNull(copy.getLikes());
 		assertEquals(3, copy.getLikes().getCount());
+	}
+
+	@Test
+	public void repostAndReplySurviveJsonRoundTrip() throws Exception {
+		BlueskyPostElement element = new BlueskyPostElement(replies.getFeed().get(4));
+		String json = mapper.writeValueAsString(element);
+		BlueskyPostElement copy = mapper.readValue(json, BlueskyPostElement.class);
+
+		assertEquals("@dave.example.com", copy.getOriginalAuthor().getUsername());
+		assertTrue(copy.isReply());
+		assertEquals("@alice.example.com", copy.getReplyToUser().getUsername());
+		assertEquals("https://bsky.app/profile/alice.example.com/post/3kaaaaaaaaa2", copy.getReplyToUrl());
 	}
 
 }

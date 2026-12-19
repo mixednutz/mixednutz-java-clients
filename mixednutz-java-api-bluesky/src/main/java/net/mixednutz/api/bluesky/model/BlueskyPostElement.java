@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 
 import org.springframework.social.bluesky.api.FeedReason;
+import org.springframework.social.bluesky.api.FeedReplyRef;
 import org.springframework.social.bluesky.api.FeedViewPost;
 import org.springframework.social.bluesky.api.MessageReference;
 import org.springframework.social.bluesky.api.Post;
@@ -51,6 +52,28 @@ public class BlueskyPostElement extends TimelineElement implements ITimelineElem
 	 */
 	private boolean loginRequired;
 
+	/**
+	 * For a repost: the original post's author. postedByUser is the account
+	 * that reposted it.
+	 */
+	private BlueskyUser originalAuthor;
+
+	/**
+	 * The post replies to another post.
+	 */
+	private boolean reply;
+
+	/**
+	 * Author of the post replied to. Null if that post was deleted, its author
+	 * is blocked, or the feed didn't include it.
+	 */
+	private BlueskyUser replyToUser;
+
+	/**
+	 * Web URL of the post replied to. Null when replyToUser is.
+	 */
+	private String replyToUrl;
+
 	public BlueskyPostElement() {
 		super();
 	}
@@ -70,7 +93,10 @@ public class BlueskyPostElement extends TimelineElement implements ITimelineElem
 	 * <p>
 	 * For a repost (like a retweet) the element keeps who reposted it and when,
 	 * and takes everything else (text, provider ID, URL, counts) from the
-	 * original post.
+	 * original post. The original post's author is in originalAuthor.
+	 * <p>
+	 * For a reply, it notes who and what it replies to, so the timeline can
+	 * show it without the embed.
 	 */
 	public BlueskyPostElement(FeedViewPost item) {
 		super();
@@ -80,6 +106,9 @@ public class BlueskyPostElement extends TimelineElement implements ITimelineElem
 		if (reason!=null && reason.isRepost()) {
 			this.setPostedByUser(new BlueskyUser(reason.getBy()));
 			this.setPostedOnDate(parseDate(reason.getIndexedAt()));
+			if (post.getAuthor()!=null) {
+				this.originalAuthor = new BlueskyUser(post.getAuthor());
+			}
 		} else {
 			this.setPostedByUser(new BlueskyUser(post.getAuthor()));
 			ZonedDateTime createdAt = post.getRecord()!=null ? parseDate(post.getRecord().getCreatedAt()) : null;
@@ -91,6 +120,7 @@ public class BlueskyPostElement extends TimelineElement implements ITimelineElem
 		this.setUrl(postUrl(post));
 		this.setUri(post.getUri());
 		this.setReference(reference(post.getUri(), post.getCid()));
+		setReplyTo(item);
 		// Goes by the post's author, not whoever reposted it
 		this.loginRequired = post.getAuthor()!=null && post.getAuthor().hasNoUnauthenticatedLabel();
 		this.setAlternateLinks(new ArrayList<>());
@@ -102,6 +132,53 @@ public class BlueskyPostElement extends TimelineElement implements ITimelineElem
 		this.setReshares(Collections.singletonList(
 				new ReshareCount(post.getRepostCount(), BlueskyFeedType.getInstance())));
 		this.likes = new LikeCount(post.getLikeCount());
+	}
+
+	/**
+	 * The feed's reply block has the post replied to. Without one, the
+	 * record's own reply field still says it's a reply.
+	 */
+	private void setReplyTo(FeedViewPost item) {
+		FeedReplyRef replyRef = item.getReply();
+		PostView parent = replyRef!=null ? replyRef.getParent() : null;
+		this.reply = parent!=null || (item.getPost().getRecord()!=null
+				&& item.getPost().getRecord().getReply()!=null);
+		if (parent!=null && parent.isViewable() && parent.getUri()!=null) {
+			this.replyToUser = new BlueskyUser(parent.getAuthor());
+			this.replyToUrl = postUrl(parent);
+		}
+	}
+
+	public BlueskyUser getOriginalAuthor() {
+		return originalAuthor;
+	}
+
+	public void setOriginalAuthor(BlueskyUser originalAuthor) {
+		this.originalAuthor = originalAuthor;
+	}
+
+	public boolean isReply() {
+		return reply;
+	}
+
+	public void setReply(boolean reply) {
+		this.reply = reply;
+	}
+
+	public BlueskyUser getReplyToUser() {
+		return replyToUser;
+	}
+
+	public void setReplyToUser(BlueskyUser replyToUser) {
+		this.replyToUser = replyToUser;
+	}
+
+	public String getReplyToUrl() {
+		return replyToUrl;
+	}
+
+	public void setReplyToUrl(String replyToUrl) {
+		this.replyToUrl = replyToUrl;
 	}
 
 	public LikeCount getLikes() {
