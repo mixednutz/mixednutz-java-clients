@@ -53,28 +53,11 @@ public class BlueskyConfig {
 
 	public static class BlueskyConnectionProperties {
 		
-		/*
-		 * handle + password: no longer used to connect (each feed stores its own
-		 * tokens). Kept only so the app server can convert feeds connected before
-		 * the OAuth2 change; remove once that has run.
-		 */
-		private String handle;
-		private String password;
+		// No account settings: each user connects their own account, and its
+		// tokens are stored with their feed
 		private String pdsHost;
 		private String embedMetadataServiceUrl;
 		
-		public String getHandle() {
-			return handle;
-		}
-		public void setHandle(String handle) {
-			this.handle = handle;
-		}
-		public String getPassword() {
-			return password;
-		}
-		public void setPassword(String password) {
-			this.password = password;
-		}
 		public String getPdsHost() {
 			return pdsHost;
 		}
