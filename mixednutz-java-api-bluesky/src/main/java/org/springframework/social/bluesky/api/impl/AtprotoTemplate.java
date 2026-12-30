@@ -54,7 +54,7 @@ public class AtprotoTemplate implements AtprotoOperations {
 
 	@Override
 	public <R> RecordResponse<R> getRecord(String repo, String collection, String recordKey, Class<R> recordType) {
-		URI uri = UriComponentsBuilder.fromHttpUrl(getBaseUrl()+"/xrpc/com.atproto.repo.getRecord")
+		URI uri = UriComponentsBuilder.fromUriString(getBaseUrl()+"/xrpc/com.atproto.repo.getRecord")
 				.queryParam("repo", repo)
 				.queryParam("collection", collection)
 				.queryParam("rkey", recordKey)

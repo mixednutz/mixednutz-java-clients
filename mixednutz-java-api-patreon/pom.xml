@@ -73,7 +73,7 @@
 		
 		<!-- Spring Social -->
 		<dependency>
-	        <groupId>org.springframework.social</groupId>
+	        <groupId>net.mixednutz.social</groupId>
 	        <artifactId>spring-social-web</artifactId>
 	        <version>${spring-social.version}</version>
 	        <scope>provided</scope>

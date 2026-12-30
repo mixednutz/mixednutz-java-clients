@@ -101,7 +101,7 @@ public class UserTemplate extends AbstractMixednutzOperations implements UserCli
 		}	
 		HttpEntity<net.mixednutz.api.core.model.v1_9.Pagination<Date>> requestEntity = new HttpEntity<>(datepagination);
 				
-		UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(url);
+		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(url);
 		if (pageSize!=null) {
 			builder.queryParam("pageSize", pageSize);
 		}

@@ -100,7 +100,7 @@ public class BlueskyTemplate extends AbstractOAuth2ApiBinding implements Bluesky
 
 	@Override
 	public Profile getProfile(String actor) {
-		URI uri = UriComponentsBuilder.fromHttpUrl(getBaseUrl()+"/xrpc/app.bsky.actor.getProfile")
+		URI uri = UriComponentsBuilder.fromUriString(getBaseUrl()+"/xrpc/app.bsky.actor.getProfile")
 			.queryParam("actor", actor)
 			.build().toUri();
 		
@@ -138,7 +138,7 @@ public class BlueskyTemplate extends AbstractOAuth2ApiBinding implements Bluesky
 
 	@Override
 	public FeedResponse getTimeline(Integer limit, String cursor, String since) {
-		UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(getBaseUrl()+"/xrpc/app.bsky.feed.getTimeline");
+		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(getBaseUrl()+"/xrpc/app.bsky.feed.getTimeline");
 		if (limit!=null) {
 			builder.queryParam("limit", limit);
 		}
@@ -153,7 +153,7 @@ public class BlueskyTemplate extends AbstractOAuth2ApiBinding implements Bluesky
 	
 	@Override
 	public FeedResponse getAuthorFeed(String actor, Integer limit, String cursor) {
-		UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(getBaseUrl()+"/xrpc/app.bsky.feed.getAuthorFeed")
+		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(getBaseUrl()+"/xrpc/app.bsky.feed.getAuthorFeed")
 				.queryParam("actor", actor);
 		if (limit!=null) {
 			builder.queryParam("limit", limit);

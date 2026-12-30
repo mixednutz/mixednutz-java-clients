@@ -75,7 +75,7 @@ public class TimelineTemplate extends AbstractMixednutzOperations implements Tim
 		}
 		HttpEntity<net.mixednutz.api.core.model.v1_9.Pagination<Date>> requestEntity = new HttpEntity<>(datepagination);
 				
-		UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(url);
+		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(url);
 		if (pageSize!=null) {
 			builder.queryParam("pageSize", pageSize);
 		}
@@ -115,7 +115,7 @@ public class TimelineTemplate extends AbstractMixednutzOperations implements Tim
 			method = HttpMethod.POST;
 			pageSize = pagination.getPageSize();
 		}
-		UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(url);
+		UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(url);
 		if (pageSize!=null) {
 			builder.queryParam("pageSize", pageSize);
 		}
