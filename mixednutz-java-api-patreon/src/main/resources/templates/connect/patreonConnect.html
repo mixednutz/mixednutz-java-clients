@@ -30,14 +30,14 @@
 <body>
 
 	<!-- Banner -->
-	<div th:replace="header :: navbar">navbar</div>
+	<div th:replace="~{header :: navbar}">navbar</div>
 	
 	<div class="container">
 	
 		<!-- New Feed Form -->
 		<div id="newFeedModal" class="modal fade" tabindex="-1" role="dialog">
 			<div>
-				<div class="modal-content" th:include="feeds/fragments_feed :: newAccountForm_model">
+				<div class="modal-content" th:insert="~{feeds/fragments_feed :: newAccountForm_model}">
 				</div>
 			</div>
 		</div>
@@ -49,7 +49,7 @@
 	</div>
     
     <!-- Footer -->
-    <footer th:include="footer :: footer">
+    <footer th:insert="~{footer :: footer}">
         footer
     </footer>
     
@@ -76,15 +76,15 @@
 	    });
 	</script>
 	 	
- 	<script th:include="header :: navbar_js" th:inline="javascript"></script>
-	<script th:replace="feeds/fragments_feed :: newAccountForm_JS"></script>
+ 	<script th:replace="~{header :: navbar_js}"></script>
+	<script th:replace="~{feeds/fragments_feed :: newAccountForm_JS}"></script>
 	<script type="text/javascript" th:src="@{|/js/pwa.js|}" src="../js/pwa.js"></script>   
 	<script type="text/javascript" th:src="@{|/js/pwa_default.js|}" src="../js/pwa_default.js"></script>   
     
   	<!-- Google Analytics JavaScript 
  	================================================== -->
     <script async th:src="@{|https://www.googletagmanager.com/gtag/js?id=#{google.analytics.trackingId}|}"></script>
-    <script th:replace="google_analytics :: tracking"></script>
+    <script th:replace="~{google_analytics :: tracking}"></script>
 </body>
 </html>
 
